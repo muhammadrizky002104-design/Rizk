@@ -1,0 +1,6 @@
+{
+  "name": "GateShield",
+  "description": "Silent spam call blocker synced with device contacts and DND, plus real-time GateContact caller tag lookup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

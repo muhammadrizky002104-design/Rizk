@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, claimed phone number, and call screening preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "claimedPhoneKey": { "type": "string", "description": "Normalized digits-only phone number claimed by the user." },
+        "claimedPhoneDisplay": { "type": "string", "description": "Formatted phone number claimed by the user." },
+        "autoBlockUnknown": { "type": "boolean", "description": "Whether unknown cellular calls not in contacts are blocked." },
+        "silentModeNoNotif": { "type": "boolean", "description": "Whether blocked unknown calls suppress all notifications and ringing." },
+        "dndProtectWhatsApp": { "type": "boolean", "description": "Whether DND policy preserves WhatsApp VoIP calls and saved contacts." },
+        "realtimeTagAlerts": { "type": "boolean", "description": "Whether real-time GateContact tag notifications are enabled." },
+        "contactsOptInSynced": { "type": "boolean", "description": "Whether user opted in to sync device contact tags." },
+        "syncedContactsCount": { "type": "integer", "description": "Number of contacts synced to GateContact." },
+        "unknownCallMode": { "type": "string", "enum": ["SILENT_BLOCK", "AI_VOICE_ANSWER", "ALLOW"] },
+        "aiAnswerScript": { "type": "string", "description": "Automated Indonesian AI voice response text for regular phone calls." },
+        "blockUnknownWhatsApp": { "type": "boolean", "description": "Whether unsaved WhatsApp calls are blocked with device owner permission." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "autoBlockUnknown",
+        "silentModeNoNotif",
+        "dndProtectWhatsApp",
+        "realtimeTagAlerts",
+        "contactsOptInSynced",
+        "syncedContactsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedCallRecord": {
+      "title": "BlockedCallRecord",
+      "description": "Call screening event record synced to the user's cloud history.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "phoneKey": { "type": "string", "description": "Normalized digits-only caller number." },
+        "displayNumber": { "type": "string", "description": "Display phone number." },
+        "action": {
+          "type": "string",
+          "enum": [
+            "BLOCKED_SILENT",
+            "AI_ANSWERED_CELLULAR",
+            "BLOCKED_WHATSAPP_SILENT",
+            "ALLOWED_CONTACT",
+            "ALLOWED_WHITELIST",
+            "ALLOWED_WHATSAPP"
+          ]
+        },
+        "reason": { "type": "string", "description": "Screening decision explanation." },
+        "silentNoNotif": { "type": "boolean", "description": "Whether call was blocked with zero notification." },
+        "callSource": { "type": "string", "enum": ["CELLULAR", "VOIP_WHATSAPP"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "phoneKey",
+        "displayNumber",
+        "action",
+        "reason",
+        "silentNoNotif",
+        "callSource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WhitelistEntry": {
+      "title": "WhitelistEntry",
+      "description": "User-pinned trusted phone number that is never blocked.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phoneKey": { "type": "string" },
+        "label": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "phoneKey", "label", "createdAt", "updatedAt"]
+    },
+    "TagAlert": {
+      "title": "TagAlert",
+      "description": "Real-time alert delivered when a GateContact tag is recorded for the user's claimed number.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetPhoneKey": { "type": "string" },
+        "tagName": { "type": "string" },
+        "category": { "type": "string", "enum": ["PERSONAL", "BUSINESS", "DELIVERY", "SPAM", "SCAM"] },
+        "readStatus": { "type": "string", "enum": ["UNREAD", "READ"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetPhoneKey", "tagName", "category", "readStatus", "createdAt", "updatedAt"]
+    },
+    "DirectoryEntry": {
+      "title": "DirectoryEntry",
+      "description": "Crowd-sourced GateContact tag summary and spam score for a normalized phone key.",
+      "type": "object",
+      "properties": {
+        "phoneKey": { "type": "string" },
+        "maskedNumber": { "type": "string" },
+        "topTag": { "type": "string" },
+        "topCategory": { "type": "string", "enum": ["PERSONAL", "BUSINESS", "DELIVERY", "SPAM", "SCAM"] },
+        "recentTags": { "type": "string", "description": "Bounded array of up to 20 saved contact tag labels." },
+        "tagCount": { "type": "integer" },
+        "spamReports": { "type": "integer" },
+        "safeReports": { "type": "integer" },
+        "lastContributorUid": { "type": "string" },
+        "claimedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "phoneKey",
+        "maskedNumber",
+        "topTag",
+        "topCategory",
+        "recentTags",
+        "tagCount",
+        "spamReports",
+        "safeReports",
+        "lastContributorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ContactTag": {
+      "title": "ContactTag",
+      "description": "Individual GateContact saved-as tag contributed for a phone number.",
+      "type": "object",
+      "properties": {
+        "targetPhoneKey": { "type": "string" },
+        "tagName": { "type": "string" },
+        "category": { "type": "string", "enum": ["PERSONAL", "BUSINESS", "DELIVERY", "SPAM", "SCAM"] },
+        "spamFlag": { "type": "boolean" },
+        "sourcePlatform": { "type": "string", "enum": ["ANDROID", "IOS", "CLOUD"] },
+        "authorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "targetPhoneKey",
+        "tagName",
+        "category",
+        "spamFlag",
+        "sourcePlatform",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private settings and claimed phone number."
+    },
+    "/users/{userId}/blocked_calls/{callId}": {
+      "schema": { "$ref": "#/entities/BlockedCallRecord" },
+      "description": "Per-user call screening log."
+    },
+    "/users/{userId}/whitelist/{phoneKey}": {
+      "schema": { "$ref": "#/entities/WhitelistEntry" },
+      "description": "Per-user trusted whitelist numbers."
+    },
+    "/users/{userId}/tag_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/TagAlert" },
+      "description": "Per-user real-time GateContact tag notifications."
+    },
+    "/directory_entries/{phoneKey}": {
+      "schema": { "$ref": "#/entities/DirectoryEntry" },
+      "description": "Exact-lookup GateContact summary and spam reputation."
+    },
+    "/directory_entries/{phoneKey}/tags/{tagId}": {
+      "schema": { "$ref": "#/entities/ContactTag" },
+      "description": "Crowd-sourced contact tags showing how a phone number is saved by others."
+    }
+  }
+}

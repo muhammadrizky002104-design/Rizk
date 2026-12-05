@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">GateShield</string>
+    <string name="notif_channel_tags_name">Notifikasi Real-Time GateContact</string>
+    <string name="notif_channel_tags_desc">Peringatan instan saat orang lain menyimpan nomor Anda dengan nama atau tag baru.</string>
+    <string name="notif_channel_status_name">Status Perlindungan Panggilan</string>
+    <string name="notif_channel_status_desc">Informasi status penyaringan panggilan dan DND perangkat.</string>
+    <string name="sign_in_google_cta">Masuk dengan Google</string>
+    <string name="whatsapp_guard_service_label">Pelindung Panggilan WhatsApp GateShield</string>
+    <string name="apk_export_title">Unduh &amp; Cadangkan APK Android</string>
+    <string name="apk_export_subtitle">Simpan file instalasi GateShield.apk ke folder Unduhan atau bagikan langsung ke perangkat Android lain.</string>
+    <string name="apk_export_save_cta">Simpan APK</string>
+    <string name="apk_export_share_cta">Bagikan APK</string>
+    <string name="apk_export_share_chooser">Bagikan GateShield.apk</string>
+    <string name="apk_export_saved_success">GateShield.apk berhasil disimpan ke lokasi pilihan Anda.</string>
+    <string name="apk_export_share_ready">GateShield.apk siap dibagikan ke perangkat Android lain.</string>
+    <string name="apk_export_failed">Gagal menyiapkan file APK.</string>
+</resources>

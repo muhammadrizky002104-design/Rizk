@@ -1,0 +1,301 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPhoneKey(phoneKey) {
+      return phoneKey is string && phoneKey.size() >= 4 && phoneKey.size() <= 20 && phoneKey.matches('^[0-9]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['PERSONAL', 'BUSINESS', 'DELIVERY', 'SPAM', 'SCAM'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('claimedPhoneKey' in data) || isValidPhoneKey(data.claimedPhoneKey)) &&
+             (!('claimedPhoneDisplay' in data) || (data.claimedPhoneDisplay is string && data.claimedPhoneDisplay.size() >= 4 && data.claimedPhoneDisplay.size() <= 30)) &&
+             data.autoBlockUnknown is bool &&
+             data.silentModeNoNotif is bool &&
+             data.dndProtectWhatsApp is bool &&
+             data.realtimeTagAlerts is bool &&
+             data.contactsOptInSynced is bool &&
+             data.syncedContactsCount is int && data.syncedContactsCount >= 0 && data.syncedContactsCount <= 50000 &&
+             (!('unknownCallMode' in data) || data.unknownCallMode in ['SILENT_BLOCK', 'AI_VOICE_ANSWER', 'ALLOW']) &&
+             (!('aiAnswerScript' in data) || (data.aiAnswerScript is string && data.aiAnswerScript.size() >= 1 && data.aiAnswerScript.size() <= 300)) &&
+             (!('blockUnknownWhatsApp' in data) || data.blockUnknownWhatsApp is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlockedCall(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.phoneKey is string && data.phoneKey.size() >= 1 && data.phoneKey.size() <= 25 &&
+             data.displayNumber is string && data.displayNumber.size() >= 1 && data.displayNumber.size() <= 30 &&
+             data.action in ['BLOCKED_SILENT', 'AI_ANSWERED_CELLULAR', 'BLOCKED_WHATSAPP_SILENT', 'ALLOWED_CONTACT', 'ALLOWED_WHITELIST', 'ALLOWED_WHATSAPP'] &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 120 &&
+             data.silentNoNotif is bool &&
+             data.callSource in ['CELLULAR', 'VOIP_WHATSAPP'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWhitelistEntry(data, userId, phoneKey) {
+      return data.userId is string && data.userId == userId &&
+             data.phoneKey is string && data.phoneKey == phoneKey &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTagAlert(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidPhoneKey(data.targetPhoneKey) &&
+             data.tagName is string && data.tagName.size() >= 1 && data.tagName.size() <= 60 &&
+             isValidCategory(data.category) &&
+             data.readStatus in ['UNREAD', 'READ'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data, phoneKey) {
+      return data.phoneKey is string && data.phoneKey == phoneKey &&
+             data.maskedNumber is string && data.maskedNumber.size() >= 4 && data.maskedNumber.size() <= 30 &&
+             data.topTag is string && data.topTag.size() >= 1 && data.topTag.size() <= 60 &&
+             isValidCategory(data.topCategory) &&
+             data.recentTags is list && data.recentTags.size() <= 20 &&
+             (data.recentTags.size() == 0 || (data.recentTags[0] is string && data.recentTags[0].size() >= 1 && data.recentTags[0].size() <= 60)) &&
+             data.tagCount is int && data.tagCount >= 0 && data.tagCount <= 1000000 &&
+             data.spamReports is int && data.spamReports >= 0 && data.spamReports <= 1000000 &&
+             data.safeReports is int && data.safeReports >= 0 && data.safeReports <= 1000000 &&
+             data.lastContributorUid is string && data.lastContributorUid.size() >= 1 && data.lastContributorUid.size() <= 128 &&
+             (!('claimedByUid' in data) || (data.claimedByUid is string && data.claimedByUid.size() >= 1 && data.claimedByUid.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContactTag(data, phoneKey) {
+      return data.targetPhoneKey is string && data.targetPhoneKey == phoneKey &&
+             data.tagName is string && data.tagName.size() >= 1 && data.tagName.size() <= 60 &&
+             isValidCategory(data.category) &&
+             data.spamFlag is bool &&
+             data.sourcePlatform in ['ANDROID', 'IOS', 'CLOUD'] &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'autoBlockUnknown', 'silentModeNoNotif',
+                         'dndProtectWhatsApp', 'realtimeTagAlerts', 'contactsOptInSynced',
+                         'syncedContactsCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'claimedPhoneKey', 'claimedPhoneDisplay',
+                         'autoBlockUnknown', 'silentModeNoNotif', 'dndProtectWhatsApp',
+                         'realtimeTagAlerts', 'contactsOptInSynced', 'syncedContactsCount',
+                         'unknownCallMode', 'aiAnswerScript', 'blockUnknownWhatsApp',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'claimedPhoneKey', 'claimedPhoneDisplay',
+                         'autoBlockUnknown', 'silentModeNoNotif', 'dndProtectWhatsApp',
+                         'realtimeTagAlerts', 'contactsOptInSynced', 'syncedContactsCount',
+                         'unknownCallMode', 'aiAnswerScript', 'blockUnknownWhatsApp',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /blocked_calls/{callId} {
+        allow get: if isOwner(userId) && isValidId(callId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(callId) &&
+                         isValidBlockedCall(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'phoneKey', 'displayNumber', 'action', 'reason',
+                           'silentNoNotif', 'callSource', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'phoneKey', 'displayNumber', 'action', 'reason',
+                           'silentNoNotif', 'callSource', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(callId) &&
+                         isValidBlockedCall(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['action', 'reason', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(callId);
+      }
+
+      match /whitelist/{phoneKey} {
+        allow get: if isOwner(userId) && isValidPhoneKey(phoneKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidPhoneKey(phoneKey) &&
+                         isValidWhitelistEntry(incoming(), userId, phoneKey) &&
+                         incoming().keys().hasAll(['userId', 'phoneKey', 'label', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'phoneKey', 'label', 'createdAt', 'updatedAt']);
+
+        allow update: if isOwner(userId) &&
+                         isValidPhoneKey(phoneKey) &&
+                         isValidWhitelistEntry(incoming(), userId, phoneKey) &&
+                         incoming().userId == existing().userId &&
+                         incoming().phoneKey == existing().phoneKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidPhoneKey(phoneKey);
+      }
+
+      match /tag_alerts/{alertId} {
+        allow get: if isOwner(userId) && isValidId(alertId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidTagAlert(incoming(), userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'targetPhoneKey', 'tagName', 'category',
+                           'readStatus', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'targetPhoneKey', 'tagName', 'category',
+                           'readStatus', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(alertId) &&
+                         isValidTagAlert(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().targetPhoneKey == existing().targetPhoneKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readStatus', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(alertId);
+      }
+    }
+
+    match /directory_entries/{phoneKey} {
+      allow get: if isSignedIn() && isValidPhoneKey(phoneKey);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidPhoneKey(phoneKey) &&
+                       isValidDirectoryEntry(incoming(), phoneKey) &&
+                       incoming().lastContributorUid == request.auth.uid &&
+                       (!('claimedByUid' in incoming()) || incoming().claimedByUid == request.auth.uid) &&
+                       incoming().keys().hasAll([
+                         'phoneKey', 'maskedNumber', 'topTag', 'topCategory', 'recentTags',
+                         'tagCount', 'spamReports', 'safeReports', 'lastContributorUid',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'phoneKey', 'maskedNumber', 'topTag', 'topCategory', 'recentTags',
+                         'tagCount', 'spamReports', 'safeReports', 'lastContributorUid',
+                         'claimedByUid', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidPhoneKey(phoneKey) &&
+                       isValidDirectoryEntry(incoming(), phoneKey) &&
+                       incoming().phoneKey == existing().phoneKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (
+                           incoming().lastContributorUid == request.auth.uid &&
+                           (!('claimedByUid' in existing()) ? !('claimedByUid' in incoming()) : incoming().claimedByUid == existing().claimedByUid) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'topTag', 'topCategory', 'recentTags', 'tagCount',
+                             'spamReports', 'safeReports', 'lastContributorUid', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           (!('claimedByUid' in existing()) || existing().claimedByUid == request.auth.uid) &&
+                           incoming().claimedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['claimedByUid', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+
+      match /tags/{tagId} {
+        allow get: if isSignedIn() && isValidPhoneKey(phoneKey) && isValidId(tagId);
+        allow list: if isSignedIn() && isValidPhoneKey(phoneKey) && resource.data.targetPhoneKey == phoneKey;
+
+        allow create: if isSignedIn() &&
+                         isValidPhoneKey(phoneKey) &&
+                         isValidId(tagId) &&
+                         isValidContactTag(incoming(), phoneKey) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'targetPhoneKey', 'tagName', 'category', 'spamFlag',
+                           'sourcePlatform', 'authorUid', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'targetPhoneKey', 'tagName', 'category', 'spamFlag',
+                           'sourcePlatform', 'authorUid', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isSignedIn() &&
+                         isValidPhoneKey(phoneKey) &&
+                         isValidId(tagId) &&
+                         isValidContactTag(incoming(), phoneKey) &&
+                         existing().authorUid == request.auth.uid &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().targetPhoneKey == existing().targetPhoneKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'tagName', 'category', 'spamFlag', 'sourcePlatform', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidPhoneKey(phoneKey) && isValidId(tagId) && existing().authorUid == request.auth.uid;
+      }
+    }
+  }
+}
